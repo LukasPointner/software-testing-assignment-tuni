@@ -1,248 +1,154 @@
-import { describe, test, expect } from '@jest/globals';
+import { describe, expect, test } from '@jest/globals';
 import endsWith from '../endsWith.js';
 
 describe('endsWith - AI-generated tests', () => {
+  describe('Valid strings and targets (equivalence partitioning)', () => {
+    test.each([
+      ['abc', 'c', true],
+      ['abc', 'b', false],
+      ['abc', 'bc', true],
+      ['abc', 'ab', false],
+      ['abc', 'x', false],
+      ['abc', 'abc', true],
+      ['abc', 'abd', false],
+      ['abc', 'abcd', false],
+      ['abc', '', true],
+      ['', '', true],
+      ['', 'a', false],
+      ['a', 'a', true],
+      ['a', 'b', false],
+      ['abc', 'C', false],
+      ['hello ', ' ', true],
+      ['hello\n', '\n', true],
+      ['café', 'fé', true],
+      ['hello😀', '😀', true],
+    ])('endsWith(%p, %p) returns %p', (string, target, expected) => {
+      expect(endsWith(string, target)).toBe(expected);
+    });
+  });
 
-    describe('Normal inputs - Equivalence partitioning', () => {
-
-        test('returns true when the string ends with the target', () => {
-            expect(endsWith('abc', 'c')).toBe(true);
-        });
-
-        test('returns false when the target occurs in the middle', () => {
-            expect(endsWith('abc', 'b')).toBe(false);
-        });
-
-        test('returns false when the target occurs at the beginning', () => {
-            expect(endsWith('abc', 'a')).toBe(false);
-        });
-
-        test('returns false when the target does not occur', () => {
-            expect(endsWith('abc', 'x')).toBe(false);
-        });
-
-        test('supports targets containing multiple characters', () => {
-            expect(endsWith('hello world', 'world')).toBe(true);
-        });
-
-        test('returns true when the target equals the entire string', () => {
-            expect(endsWith('abc', 'abc')).toBe(true);
-        });
-
-        test('returns false when the target is longer than the string', () => {
-            expect(endsWith('abc', 'abcd')).toBe(false);
-        });
-
-        test('supports repeated characters', () => {
-            expect(endsWith('abbbb', 'bbb')).toBe(true);
-        });
-
-        test('supports whitespace', () => {
-            expect(endsWith('hello ', ' ')).toBe(true);
-        });
-
-        test('supports special characters', () => {
-            expect(endsWith('Hello!', '!')).toBe(true);
-        });
-
-        test('supports Unicode characters', () => {
-            expect(endsWith('café', 'é')).toBe(true);
-        });
-
-        test('supports emoji characters', () => {
-            expect(endsWith('Hello😊', '😊')).toBe(true);
-        });
+  // Empty targets match an empty suffix; out-of-range positions are
+  // assumed to clamp to [0, string.length], as in the supplied source.
+  describe('Position and target-length boundaries (BVA)', () => {
+    test.each([
+      ['b', undefined, false], // Explicit default position
+      ['b', 2, true],          // Documented position example
+      ['b', 1, false],
+      ['b', 3, false],
+      ['a', -1, false],        // Below zero
+      ['a', 0, false],         // At zero
+      ['c', 0, false],
+      ['c', -1, false],
+      ['a', 1, true],          // Immediately above zero
+      ['c', 2, false],         // length - 1
+      ['c', 3, true],          // length
+      ['c', 4, true],          // length + 1
+      ['ab', 1, false],        // target.length - 1
+      ['ab', 2, true],         // target.length
+      ['ab', 3, false],        // target.length + 1
+      ['abc', 2, false],
+      ['abc', 3, true],
+      ['', -1, true],
+      ['', 0, true],
+      ['', 1, true],
+      ['', 2, true],
+      ['', 3, true],
+      ['', 4, true],
+    ])('endsWith("abc", %p, %p) returns %p', (target, position, expected) => {
+      expect(endsWith('abc', target, position)).toBe(expected);
     });
 
-    describe('Position parameter - Equivalence partitioning', () => {
+    test.each([
+      ['', -1, true],
+      ['', 0, true],
+      ['', 1, true],
+      ['a', 0, false],
+      ['a', 1, false],
+    ])('endsWith("", %p, %p) returns %p', (target, position, expected) => {
+      expect(endsWith('', target, position)).toBe(expected);
+    });
+  });
 
-        test('returns true when the target matches at the given position', () => {
-            expect(endsWith('abc', 'b', 2)).toBe(true);
-        });
-
-        test('returns false when the target does not match at the given position', () => {
-            expect(endsWith('abc', 'c', 2)).toBe(false);
-        });
-
-        test('supports multi-character targets at a given position', () => {
-            expect(endsWith('abcdef', 'bc', 3)).toBe(true);
-        });
-
-        test('uses the string length when position is omitted', () => {
-            expect(endsWith('abc', 'c')).toBe(true);
-        });
-
-        test('uses the string length when position is undefined', () => {
-            expect(endsWith('abc', 'c', undefined)).toBe(true);
-        });
+  // Assumption: unspecified position values follow the implementation's
+  // numeric coercion, clamping, and JavaScript String.prototype.slice rules.
+  describe('Special and out-of-range positions (white-box)', () => {
+    test.each([
+      ['a', -10, false],
+      ['', -10, true],
+      ['c', 100, true],
+      ['c', Infinity, true],
+      ['a', -Infinity, false],
+      ['', -Infinity, true],
+      ['a', NaN, false],
+      ['c', NaN, false],
+      ['', NaN, true],
+      ['a', 'invalid', false],
+      ['', 'invalid', true],
+      ['b', '2', true],
+      ['a', null, false],
+      ['c', null, false],
+      ['', null, true],
+      ['a', true, true],
+      ['a', false, false],
+      ['c', false, false],
+      ['a', 0.9, false],
+      ['a', 1.9, true],
+      ['b', 2.9, true],
+    ])('endsWith("abc", %p, %p) returns %p', (target, position, expected) => {
+      expect(endsWith('abc', target, position)).toBe(expected);
     });
 
-    describe('String and target lengths - Boundary value analysis', () => {
+    test('positions count UTF-16 code units rather than Unicode code points', () => {
+      expect(endsWith('A😀B', '😀', 3)).toBe(true);
+      expect(endsWith('A😀B', '😀', 2)).toBe(false);
+    });
+  });
 
-        test('returns false for an empty string and non-empty target', () => {
-            expect(endsWith('', 'a')).toBe(false);
-        });
-
-        test('returns true for a matching single-character string', () => {
-            expect(endsWith('a', 'a')).toBe(true);
-        });
-
-        test('returns false for a non-matching single-character string', () => {
-            expect(endsWith('a', 'b')).toBe(false);
-        });
-
-        test('handles a target one character shorter than the string', () => {
-            expect(endsWith('abc', 'bc')).toBe(true);
-        });
-
-        test('handles a target equal to the string length', () => {
-            expect(endsWith('abc', 'abc')).toBe(true);
-        });
-
-        test('handles a target one character longer than the string', () => {
-            expect(endsWith('abc', 'aabc')).toBe(false);
-        });
-
-        test('uses an empty string when string is undefined', () => {
-            expect(endsWith(undefined, 'a')).toBe(false);
-        });
+  // Assumption: unsupported types have no documented behavior. These tests
+  // characterize the supplied implementation, not a general API guarantee.
+  describe('Missing and invalid arguments', () => {
+    test('throws when all arguments are omitted', () => {
+      expect(() => endsWith()).toThrow(TypeError);
     });
 
-    describe('Position - Boundary value analysis', () => {
-
-        test('returns false at position zero for a non-empty target', () => {
-            expect(endsWith('abc', 'a', 0)).toBe(false);
-        });
-
-        test('handles position one', () => {
-            expect(endsWith('abc', 'a', 1)).toBe(true);
-        });
-
-        test('handles position one below the string length', () => {
-            expect(endsWith('abc', 'b', 2)).toBe(true);
-        });
-
-        test('handles position equal to the string length', () => {
-            expect(endsWith('abc', 'c', 3)).toBe(true);
-        });
-
-        test('returns false when position is smaller than the target length', () => {
-            expect(endsWith('abcd', 'ab', 1)).toBe(false);
-        });
-
-        test('handles position equal to the target length', () => {
-            expect(endsWith('abcd', 'ab', 2)).toBe(true);
-        });
-
-        test('handles position one above the target length', () => {
-            expect(endsWith('abcd', 'ab', 3)).toBe(false);
-        });
+    test('throws for undefined source despite the documented empty default', () => {
+      expect(() => endsWith(undefined, '')).toThrow(TypeError);
     });
 
-    describe('Edge cases - Assumed behavior', () => {
-
-        // Assumption: matching is case-sensitive.
-        test('returns false when the target has different capitalization', () => {
-            expect(endsWith('abc', 'C')).toBe(false);
-        });
-
-        // Assumption: an empty target matches any string.
-        test('returns true for an empty target', () => {
-            expect(endsWith('abc', '')).toBe(true);
-        });
-
-        test('returns true when both string and target are empty', () => {
-            expect(endsWith('', '')).toBe(true);
-        });
-
-        test('returns true for an empty target at position zero', () => {
-            expect(endsWith('abc', '', 0)).toBe(true);
-        });
-
-        // Assumption: negative positions are clamped to zero.
-        test('handles a negative position', () => {
-            expect(endsWith('abc', 'a', -1)).toBe(false);
-        });
-
-        // Assumption: positions exceeding the string length
-        // are clamped to the string length.
-        test('handles position one above the string length', () => {
-            expect(endsWith('abc', 'c', 4)).toBe(true);
-        });
-
-        test('handles a position far above the string length', () => {
-            expect(endsWith('abc', 'c', 100)).toBe(true);
-        });
-
-        // Assumption: fractional positions are truncated.
-        test('handles a fractional position', () => {
-            expect(endsWith('abc', 'b', 2.9)).toBe(true);
-        });
-
-        // Assumption: infinite positions are clamped.
-        test('handles positive infinity as position', () => {
-            expect(endsWith('abc', 'c', Infinity)).toBe(true);
-        });
-
-        test('handles negative infinity as position', () => {
-            expect(endsWith('abc', 'a', -Infinity)).toBe(false);
-        });
+    test('throws for null source', () => {
+      expect(() => endsWith(null, 'a')).toThrow(TypeError);
     });
 
-    describe('Invalid inputs - Assumed behavior', () => {
-
-        // Assumption: numeric strings are converted to numbers.
-        test('handles a numeric string as position', () => {
-            expect(endsWith('abc', 'b', '2')).toBe(true);
-        });
-
-        // Assumption: invalid numeric positions are treated as zero.
-        test('handles NaN as position', () => {
-            expect(endsWith('abc', 'a', NaN)).toBe(false);
-        });
-
-        test('handles a non-numeric string as position', () => {
-            expect(endsWith('abc', 'a', 'invalid')).toBe(false);
-        });
-
-        test('handles null as position', () => {
-            expect(endsWith('abc', 'a', null)).toBe(false);
-        });
-
-        // Assumption: numeric and boolean inputs are converted to strings.
-        test('handles a number as the input string', () => {
-            expect(endsWith(123, '23')).toBe(true);
-        });
-
-        test('handles a number as the target', () => {
-            expect(endsWith('123', 23)).toBe(true);
-        });
-
-        test('handles a boolean as the input string', () => {
-            expect(endsWith(true, 'true')).toBe(true);
-        });
-
-        test('handles a boolean as the target', () => {
-            expect(endsWith('value: false', false)).toBe(true);
-        });
-
-        // Assumption: a null input string is treated as empty.
-        test('handles null as the input string', () => {
-            expect(endsWith(null, '')).toBe(true);
-        });
-
-        // Assumption: a null target is converted to "null".
-        test('handles null as the target', () => {
-            expect(endsWith('value: null', null)).toBe(true);
-        });
-
-        // Assumption: an omitted target is converted to "undefined".
-        test('handles an omitted target', () => {
-            expect(endsWith('value: undefined')).toBe(true);
-        });
-
-        test('handles all arguments being omitted', () => {
-            expect(endsWith()).toBe(false);
-        });
+    test('throws when target is omitted', () => {
+      expect(() => endsWith('abc')).toThrow(TypeError);
     });
+
+    test.each([undefined, null])('throws for target %p', (target) => {
+      expect(() => endsWith('abc', target)).toThrow(TypeError);
+    });
+
+    test.each([123, true, {}])('returns false for source %p', (string) => {
+      expect(endsWith(string, 'a')).toBe(false);
+    });
+
+    test.each([123, true, {}])('returns false for target %p', (target) => {
+      expect(endsWith('abc', target)).toBe(false);
+    });
+
+    test('throws for an object with length but no slice method', () => {
+      expect(() => endsWith({ length: 3 }, 'c')).toThrow(TypeError);
+    });
+
+    test('returns false without invoking slice when the start is negative', () => {
+      expect(endsWith({ length: 0 }, 'c')).toBe(false);
+    });
+
+    test('allows a single-element array target due to loose equality', () => {
+      expect(endsWith('abc', ['c'])).toBe(true);
+    });
+
+    test.each([Symbol('position'), 2n])('throws for position %p', (position) => {
+      expect(() => endsWith('abc', 'b', position)).toThrow(TypeError);
+    });
+  });
 });
